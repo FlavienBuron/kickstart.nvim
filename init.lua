@@ -235,7 +235,7 @@ require('lazy').setup({
   { -- Fuzzy Finder (files, lsp, etc)
     'nvim-telescope/telescope.nvim',
     event = 'VimEnter',
-    branch = '0.1.x',
+    branch = 'master',
     dependencies = {
       'nvim-lua/plenary.nvim',
       { -- If encountering errors, see telescope-fzf-native README for installation instructions
@@ -684,6 +684,28 @@ require('lazy').setup({
         mode = '',
         desc = '[F]ormat buffer',
       },
+      {
+        '<leader>fj',
+        function()
+          require('conform').format {
+            formatters = { 'jq' },
+            async = true,
+          }
+        end,
+        mode = '',
+        desc = 'Format with jq',
+      },
+      {
+        '<leader>fp',
+        function()
+          require('conform').format {
+            formatters = { 'prettier' },
+            async = true,
+          }
+        end,
+        mode = '',
+        desc = 'Format with Prettier',
+      },
     },
     opts = {
       notify_on_error = false,
@@ -691,6 +713,14 @@ require('lazy').setup({
         -- Disable "format_on_save lsp_fallback" for languages that don't
         -- have a well standardized coding style. You can add additional
         -- languages here or re-enable it for the disabled ones.
+        local max_size = 5 * 1024 * 1024
+        local filename = vim.api.nvim_buf_get_name(bufnr)
+        local size = vim.fn.getfsize(filename)
+
+        if size > max_size then
+          return
+        end
+
         local disable_filetypes = { c = true, cpp = true }
         local lsp_format_opt
         if disable_filetypes[vim.bo[bufnr].filetype] then
@@ -699,7 +729,7 @@ require('lazy').setup({
           lsp_format_opt = 'fallback'
         end
         return {
-          timeout_ms = 500,
+          timeout_ms = 5000,
           lsp_format = lsp_format_opt,
         }
       end,
@@ -730,7 +760,8 @@ require('lazy').setup({
         },
         jq = {
           prepend_args = { '--indent', '4' },
-        },},
+        },
+      },
     },
   },
   -------
@@ -1050,61 +1081,14 @@ require('lazy').setup({
       --  Check out: https://github.com/echasnovski/mini.nvim
     end,
   },
-  { -- Highlight, edit, and navigate code
+  {
     'nvim-treesitter/nvim-treesitter',
+    branch = 'main',
+    lazy = false,
     build = ':TSUpdate',
-    main = 'nvim-treesitter.configs', -- Sets main module to use for opts
-    opts = {
-      ensure_installed = {
-        'bash',
-        'c',
-        'cpp',
-        'diff',
-        'dockerfile',
-        'gitignore',
-        'json',
-        'html',
-        'lua',
-        'luadoc',
-        'markdown',
-        'markdown_inline',
-        'python',
-        'query',
-        'rust',
-        'toml',
-        'vim',
-        'vimdoc',
-        'c_sharp',
-      },
-      -- Autoinstall languages that are not installed
-      auto_install = true,
-      highlight = {
-        enable = true,
-        -- Some languages depend on vim's regex highlighting system (such as Ruby) for indent rules.
-        --  If you are experiencing weird indenting issues, add the language to
-        --  the list of additional_vim_regex_highlighting and disabled languages for indent.
-        additional_vim_regex_highlighting = { 'ruby' },
-      },
-      indent = { enable = true, disable = { 'ruby' } },
-    },
-    config = function(_, opts)
-      local ts_install = require 'nvim-treesitter.install'
-      -- Prefer git instead of curl in order to improve connectivity in some environments
-      ts_install.prefer_git = true
-      -- Use prebuilt parsers to avoid tree-sitter CLI ABI issues
-      ts_install.compilers = { 'gcc', 'clang' }
 
-      require('nvim-treesitter.configs').setup(opts)
-
-      --@diagnostic disable-next-line: missing-fields
-      require('nvim-treesitter.configs').setup(opts)
-
-      -- There are additional nvim-treesitter modules that you can use to interact
-      -- with nvim-treesitter. You should go explore a few and see what interests you:
-      --
-      --    - Incremental selection: Included, see `:help nvim-treesitter-incremental-selection-mod`
-      --    - Show your current context: https://github.com/nvim-treesitter/nvim-treesitter-context
-      --    - Treesitter + textobjects: https://github.com/nvim-treesitter/nvim-treesitter-textobjects
+    config = function()
+      require('nvim-treesitter').setup()
     end,
   },
 
@@ -1131,6 +1115,11 @@ require('lazy').setup({
   --    For additional information, see `:help lazy.nvim-lazy.nvim-structuring-your-plugins`
   { import = 'custom.plugins' },
 }, {
+  performance = {
+    rtp = {
+      reset = false,
+    },
+  },
   ui = {
     -- If you are using a Nerd Font: set icons to an empty table which will use the
     -- default lazy.nvim defined Nerd Font icons, otherwise define a unicode icons table
@@ -1179,6 +1168,7 @@ set smartindent
 set softtabstop=4
 ]]
 
+require 'custom.commands.lsp'
 require 'custom.core.colorscheme'
 require 'custom.core.keymaps'
 require 'custom.core.onedark-custom'
@@ -1209,3 +1199,27 @@ vim.lsp.config['pyright'] = {
   end,
 }
 vim.lsp.enable 'pyright'
+
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = {
+    'bash',
+    'c',
+    'cpp',
+    'diff',
+    'dockerfile',
+    'json',
+    'html',
+    'lua',
+    'markdown',
+    'python',
+    'query',
+    'rust',
+    'toml',
+    'vim',
+    'cs',
+    'sql',
+  },
+  callback = function()
+    vim.treesitter.start()
+  end,
+})
